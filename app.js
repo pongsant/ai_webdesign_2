@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-let albums = [], albumIndex = 0, trackIndex = 0, lastVolume = .7;
+let albums = [], albumIndex = 0, trackIndex = 0, lastVolume = .7, playbackRequest = 0;
 const notes = [
 'A quiet search for solid ground. Warm basslines, live instrumentation, and unguarded reflections drift between melancholy and hope. A record to find your way back to.',
 'Memories, blurred at the edges. Spare guitars and shifting voices turn small moments into something expansive. Best heard with nowhere else to be.',
@@ -18,16 +18,28 @@ function setPlaying(playing) {
  $('play-icon').innerHTML = playing ? '<path d="M7 5h4v14H7zM14 5h4v14h-4z"/>' : '<path d="m9 5 11 7-11 7z"/>';
 }
 async function play() {
- try { await audio.play(); } catch (error) { setPlaying(false); $('status').textContent = 'Playback could not start. Please press play again.'; }
+ const request = ++playbackRequest;
+ $('playback-error').textContent = '';
+ try { await audio.play(); } catch (error) {
+  if (request !== playbackRequest || error.name === 'AbortError') return;
+  setPlaying(false);
+  $('playback-error').textContent = 'This audio could not load. Check your connection, try play again, or open the full song below.';
+ }
 }
 function selectTrack(index, autoplay = false) {
  const album = albums[albumIndex]; trackIndex = (index + album.tracks.length) % album.tracks.length;
  const track = album.tracks[trackIndex];
+ ++playbackRequest;
  audio.pause();
+ $('playback-error').textContent = '';
  // Set a track's `audio` to a licensed file path to replace the original demo.
- audio.src = track.audio || `assets/demo-${albumIndex + 1}.wav`;
+ audio.src = track.audio || track.preview || `assets/demo-${albumIndex + 1}.wav`;
+ const mode = track.audio ? 'Audio playback' : track.preview ? 'Official song preview' : 'Original instrumental demo';
+ $('playback-mode').textContent = mode;
+ $('playback-detail').textContent = track.preview && !track.audio ? 'Short preview · Full song on Apple Music.' : 'Demo audio, not the artist recording.';
+ $('song-link').href = track.url || album.url;
  audio.load(); $('elapsed').textContent='0:00'; $('progress').value=0; rangeFill($('progress'));
- $('current-track').textContent=track.title; $('current-artist').textContent=`${album.artist} · ${track.audio ? 'Audio playback' : 'Original demo'}`;
+ $('current-track').textContent=track.title; $('current-artist').textContent=`${album.artist} · ${mode}`;
  document.querySelectorAll('.track').forEach((button,i) => {
   button.classList.toggle('active', i===trackIndex);
   button.setAttribute('aria-pressed',String(i===trackIndex));
@@ -62,14 +74,16 @@ $('previous').addEventListener('click',()=>selectTrack(trackIndex-1,true));
 $('next').addEventListener('click',()=>selectTrack(trackIndex+1,true));
 audio.addEventListener('play',()=>setPlaying(true));audio.addEventListener('pause',()=>setPlaying(false));
 audio.addEventListener('ended',()=>selectTrack(trackIndex+1,true));
-audio.addEventListener('loadedmetadata',()=>{ $('progress').max=audio.duration; $('duration').textContent=format(audio.duration); });
+audio.addEventListener('loadedmetadata',()=>{ if (!Number.isFinite(audio.duration)) return; $('progress').max=audio.duration; $('duration').textContent=format(audio.duration); });
+audio.addEventListener('error',()=>{setPlaying(false); $('playback-error').textContent='Audio is unavailable. Check your connection or use the full-song link below.';});
 audio.addEventListener('timeupdate',()=>{ $('elapsed').textContent=format(audio.currentTime);$('progress').value=audio.currentTime;rangeFill($('progress')); });
 $('progress').addEventListener('input',e=>{if(Number.isFinite(audio.duration))audio.currentTime=Number(e.target.value);rangeFill(e.target);});
 function volumeUpdate(){const v=audio.muted?0:audio.volume;$('volume').value=v;rangeFill($('volume'));$('mute').setAttribute('aria-label',v===0?'Unmute':'Mute');$('mute').style.opacity=v===0?'.4':'1';}
 $('volume').addEventListener('input',e=>{audio.volume=Number(e.target.value);audio.muted=false;volumeUpdate();});
 $('mute').addEventListener('click',()=>{if(audio.muted||audio.volume===0){audio.muted=false;audio.volume=lastVolume||.7;}else{lastVolume=audio.volume;audio.muted=true;}volumeUpdate();});
 audio.volume=.7;volumeUpdate();
-fetch('albums.json').then(r=>{if(!r.ok)throw Error('Album data unavailable');return r.json();}).then(data=>{
+const catalogReady = typeof LONGPLAY_ALBUMS !== 'undefined' ? Promise.resolve(LONGPLAY_ALBUMS) : fetch('albums.json').then(r=>{if(!r.ok)throw Error('Album data unavailable');return r.json();});
+catalogReady.then(data=>{
  albums=data;
  $('album-shelf').replaceChildren(...albums.map((album,i)=>{
   const button=document.createElement('button');button.className='album-card';button.setAttribute('aria-label',`Explore ${album.title} by ${album.artist}`);
