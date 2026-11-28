@@ -20,21 +20,23 @@ Open http://localhost:8000. Use a web server rather than opening `index.html` di
 
 No installation, build command, API keys, or server backend required. All application and media URLs are relative, so repository subpaths work. `.nojekyll` is included.
 
-## Replace the audio
+## Before and after
 
-The six included `assets/demo-1.wav` through `demo-6.wav` files are original synthesized 30-second instrumental samples created for this project. You may use and modify these samples freely. They are not recordings of the artists or tracks displayed. All tracks within an album currently play that album's same demo sample; the player labels this explicitly. Tracklist durations describe the actual releases, while the playback timeline shows the actual demo duration.
+The untouched original site is in `before/`, including its assets and tests. Open `/before/` on the same local server to compare it with `/`.
 
-To assign your own licensed audio to a song, add an `audio` path to that song in `albums.json`:
+## Audio and local files
+
+All 77 tracks have remote Apple preview URLs. The six included `assets/demo-1.wav` through `demo-6.wav` files are valid 30-second original instrumental demos, used only when a track has neither a preview nor supplied audio. They are not artist recordings. No songs were downloaded during this update.
+
+Select a song, then use **Add audio for this song** to attach a file you own or have permission to use. It stays in your browser for this session, follows that song when you navigate, and is not uploaded. Reopening the page requires choosing the file again. Unsupported or missing audio shows a recovery message.
+
+For permanent local audio, place your file in `assets/audio/` and add an `audio` property to the song in **albums-data.js**, which is the catalog loaded by the page:
 
 ```json
-{
-  "title": "Come Back to Earth",
-  "seconds": 161,
-  "audio": "assets/audio/your-recording.mp3"
-}
+"audio": "assets/audio/your-recording.mp3"
 ```
 
-The player loads its true duration automatically. Playback advances through the selected album and wraps to its first track. Album switching preserves playing/paused state. Alternatively, replace the existing demo WAV files with your own WAV files to change an entire album's demo.
+Keep the corresponding entry in `albums.json` in sync (it is the fallback catalog). Supplied audio takes priority over the remote preview. The timeline uses the file's actual duration; tracklist durations describe the original releases. Album switching preserves playback state, and next/previous and automatic advancement wrap within the album.
 
 ## Content sources
 
@@ -42,7 +44,7 @@ Album titles, artist names, release years, genres, tracklists, durations, and ar
 
 Daniel Caesar's Freudian catalog source: https://music.apple.com/us/album/freudian/1799080774
 
-Google Fonts supplies DM Sans and Manrope when available; system sans-serif fallbacks work offline. Album covers and audio are local files.
+Google Fonts supplies DM Sans and Manrope when available; system sans-serif fallbacks work offline. Album covers and demo clips are local files; song previews require an internet connection.
 
 ## Verification
 
@@ -54,4 +56,4 @@ On macOS with JavaScriptCore installed:
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tests/player.test.js
 ```
 
-The browser preview service was unavailable during development; desktop/mobile visual rendering and physical audio output could not be verified in-browser.
+The control tests pass, including local-file replacement, selection state, and unavailable-audio recovery. Local assets were checked. Browser access was unavailable during this update, so desktop/mobile rendering and audible playback could not be verified. Remote preview HEAD checks were blocked by DNS restrictions; their availability is unverified.
